@@ -1,16 +1,20 @@
-# Star Wars: Knights of the Old Republic 日本語化パッチ
+# スター・ウォーズ ナイツ・オブ・ジ・オールド・リパブリック シリーズ 日本語化プロジェクト
 
-Steam 版「Star Wars: Knights of the Old Republic」を日本語で遊べるようにする、非公式のファンメイド日本語化パッチです。
+Steam 版「Star Wars: Knights of the Old Republic」シリーズを日本語で遊べるようにする、非公式のファンメイド日本語化パッチです。
 開発元・販売元とは関係ありません。
 
 - サイト（紹介・入れ方）: https://higesho.github.io/kotor-ja/
-- ダウンロード: [リリース](https://github.com/higesho/kotor-ja/releases/latest) の `KOTOR_JP.zip`
 - D&D シリーズの日本語化: https://higesho.github.io/dnd-ja/
 - ウルティマ シリーズの日本語化: https://higesho.github.io/ultima-ja/
 
+| 作品 | ダウンロード | ソース |
+|---|---|---|
+| Star Wars: Knights of the Old Republic | [kotor-v1.0](https://github.com/higesho/kotor-ja/releases/tag/kotor-v1.0) の `KOTOR_JP.zip` | `src/kotor/` |
+| Star Wars: Knights of the Old Republic II – The Sith Lords | [kotor2-v1.0](https://github.com/higesho/kotor-ja/releases/tag/kotor2-v1.0) の `KOTOR2_JP.zip` | `src/kotor2/` |
+
 ## 入れ方
 
-1. `KOTOR_JP.zip` の中の `dinput8.dll` を、ゲームのフォルダ（`swkotor.exe` があるフォルダ）に置きます。
+1. zip の中の `dinput8.dll` を、ゲームのフォルダ（`swkotor.exe` または `swkotor2.exe` があるフォルダ）に置きます。
 2. いつもどおり Steam から起動します。
 
 外すときは、`dinput8.dll` を消せば英語版に戻ります。
