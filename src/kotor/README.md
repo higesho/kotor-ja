@@ -1,0 +1,11 @@
+# Star Wars: Knights of the Old Republic 日本語化 dinput8.dll のソース
+
+Steam 版 Star Wars: Knights of the Old Republic の文字表示を日本語にする `dinput8.dll` と、その組み立てに使う道具です。
+
+- `src/` … dinput8.dll 本体（C）。Visual Studio 2022 の x86 ツールで `src\build.bat` を実行すると `build\dinput8.dll` ができます。`src\build.bat test` は試験用の版（`build\test\dinput8.dll`、配布しません）を作ります。
+- `tools/` … Python の道具。`extract.py`・`build_units.py` で原作の文章（dialog.tlk と会話データ）を集め、`make_data.py` で訳の表を DLL に入れる形（`build\kjp_text.bin`）にまとめます。`check_chunk.py` は訳のファイルの確かめに使います。`win.py`・`newgame2.sh`・`test_ini.py` は試験用の起動・操作の道具で、試験用の版を使います。
+
+道具はゲームのフォルダの中の作業フォルダ（例: `swkotor\_jp\tools`）に置いて使う前提です。
+
+必要なもの: Python 3（Pillow、pefile、capstone）、BIZ UDPGothic（`work\fonts\BIZUDPGothic-Regular.ttf`）、訳の表（このリポジトリには入っていません）。
+原作のファイル（swkotor.exe、dialog.tlk、chitin.key など）は各自で用意してください。
