@@ -159,6 +159,7 @@ static void install(void)
 #endif
     render_init();
     custom_init();
+    moviesub_init();
     dlog("installed");
 }
 

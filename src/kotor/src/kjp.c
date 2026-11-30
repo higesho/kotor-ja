@@ -138,6 +138,7 @@ static DWORD WINAPI install_thread(void *p)
 #endif
     text_init();
     render_init();
+    moviesub_init();
     return 0;
 }
 

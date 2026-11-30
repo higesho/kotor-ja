@@ -63,6 +63,7 @@ HRESULT testio_wrap_dinput(void *di);
 
 /* ---- render.c ---- */
 void render_init(void);
+void moviesub_init(void);   /* moviesub.c: Japanese movie subtitles (data: moviesub_data.h from tools/gen_moviesub.py) */
 int  jp_lead(const uint8_t *s);
 
 /* ---- text.c ---- */
