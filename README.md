@@ -9,8 +9,8 @@ Steam 版「Star Wars: Knights of the Old Republic」シリーズを日本語で
 
 | 作品 | ダウンロード | ソース |
 |---|---|---|
-| Star Wars: Knights of the Old Republic | [kotor-v1.1](https://github.com/higesho/kotor-ja/releases/tag/kotor-v1.1) の `KOTOR_JP.zip` | `src/kotor/` |
-| Star Wars: Knights of the Old Republic II – The Sith Lords | [kotor2-v1.1](https://github.com/higesho/kotor-ja/releases/tag/kotor2-v1.1) の `KOTOR2_JP.zip` | `src/kotor2/` |
+| Star Wars: Knights of the Old Republic | [kotor-v1.2](https://github.com/higesho/kotor-ja/releases/tag/kotor-v1.2) の `KOTOR_JP.zip` | `src/kotor/` |
+| Star Wars: Knights of the Old Republic II – The Sith Lords | [kotor2-v1.2](https://github.com/higesho/kotor-ja/releases/tag/kotor2-v1.2) の `KOTOR2_JP.zip` | `src/kotor2/` |
 
 ## 入れ方
 

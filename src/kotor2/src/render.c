@@ -49,6 +49,30 @@ static void gdi_init(void)
     SetTextAlign(g_dc, TA_TOP | TA_LEFT);
 }
 
+/* contexts whose texture names are shared (wglShareLists): ctx -> representative */
+static HGLRC g_shr_ctx[64], g_shr_rep[64];
+static int g_nshr;
+static HGLRC ctx_rep(HGLRC rc)
+{
+    int i;
+    for (i = 0; i < g_nshr; i++) if (g_shr_ctx[i] == rc) return g_shr_rep[i];
+    return rc;
+}
+static void shr_forget(HGLRC rc)
+{
+    int i;
+    for (i = 0; i < g_nshr; i++)
+        if (g_shr_ctx[i] == rc) { g_shr_ctx[i] = g_shr_ctx[--g_nshr]; g_shr_rep[i] = g_shr_rep[g_nshr]; i--; }
+}
+/* forget a cache's texture (its name no longer means our atlas); the font and advances stay */
+static void cache_drop(Cache *c)
+{
+    memset(c->slot, 0, sizeof c->slot);
+    c->used = 0;
+    c->tex = 0;
+    c->ctx = NULL;
+}
+
 /* ctx: GL context whose texture names the cache uses (NULL = metrics only, any context) */
 static Cache *cache_get(int size, HGLRC ctx)
 {
@@ -68,7 +92,7 @@ static Cache *cache_get(int size, HGLRC ctx)
     c = g_cache[i];
     if (!c) c = g_cache[i] = (Cache *)calloc(1, sizeof(Cache));
     else {
-        if (c->tex && c->ctx == wglGetCurrentContext()) glDeleteTextures(1, &c->tex);
+        if (c->tex && c->ctx && c->ctx == wglGetCurrentContext()) glDeleteTextures(1, &c->tex);
         if (c->hf) DeleteObject(c->hf);
         memset(c, 0, sizeof *c);
     }
@@ -120,7 +144,12 @@ static int glyph_slot(Cache *c, int code, int *reset)
         uint32_t *z = (uint32_t *)malloc(TEXSZ * TEXSZ * 4);
         int k;
         for (k = 0; k < TEXSZ * TEXSZ; k++) z[k] = 0x00ffffff;   /* white, transparent: no dark fringes */
-        glGenTextures(1, &c->tex);
+        {   /* our own name range, far above the names the game uses; skip any that exist */
+            static GLuint next = 0x7f000000u;
+            while (glIsTexture(next)) next++;
+            c->tex = next++;
+            dlog("glyph tex %x size %d ctx %p", c->tex, c->size, (void *)c->ctx);
+        }
         glBindTexture(GL_TEXTURE_2D, c->tex);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -341,6 +370,31 @@ void __cdecl line_draw(uint8_t *F)
             }
         }
 #endif
+#ifdef KJP_TEST
+        {   /* test: KJP_SIMLOSS=1 overwrites the atlas with a small foreign texture now and then, as the game might */
+            static int sim = -1, cnt;
+            if (sim < 0) { char e[8]; sim = GetEnvironmentVariableA("KJP_SIMLOSS", e, sizeof e) ? 1 : 0; }
+            if (sim && c->tex && ++cnt % 200 == 0) {
+                static uint32_t junk[64 * 64];
+                int q; for (q = 0; q < 64 * 64; q++) junk[q] = 0xff00ff00u ^ (q * 2654435761u);
+                glBindTexture(GL_TEXTURE_2D, c->tex);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, junk);
+                dlog("SIMLOSS overwrote tex %x", c->tex);
+            }
+        }
+#endif
+        if (c->tex) {
+            GLint tw = 0;
+            glBindTexture(GL_TEXTURE_2D, c->tex);
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &tw);
+            if (!glIsTexture(c->tex) || tw != TEXSZ) {
+                HGLRC cx = c->ctx;
+                dlog("glyph tex %x lost (width %d), rebuilding", c->tex, tw);
+                if (c->tex >= 0x7f000000u) glDeleteTextures(1, &c->tex);   /* our name: free it */
+                cache_drop(c);
+                c->ctx = cx;
+            }
+        }
         for (pass = 0; pass < 2; pass++) {
             reset = 0;
             for (j = 0; j < nj; j++) glyph_slot(c, g_jp[j].code, &reset);
@@ -385,21 +439,44 @@ static BOOL (WINAPI *o_wglDeleteContext)(HGLRC);
 static BOOL WINAPI h_wglDeleteContext(HGLRC rc)
 {
     int i;
-    for (i = 0; i < g_ncache; i++) {
-        Cache *c = g_cache[i];
-        if (c->ctx == rc) {
-            memset(c->slot, 0, sizeof c->slot);
-            c->used = 0;
-            c->tex = 0;
-            c->ctx = NULL;
-        }
-    }
+    dlog("wglDeleteContext %p", (void *)rc);
+    for (i = 0; i < g_ncache; i++) if (g_cache[i]->ctx == rc) cache_drop(g_cache[i]);
+    shr_forget(rc);
     return o_wglDeleteContext(rc);
+}
+/* a new context may get the handle of one deleted behind our back: nothing cached for it is valid */
+static HGLRC (WINAPI *o_wglCreateContext)(HDC);
+static HGLRC WINAPI h_wglCreateContext(HDC dc)
+{
+    int i;
+    HGLRC rc = o_wglCreateContext(dc);
+    dlog("wglCreateContext -> %p", (void *)rc);
+    if (rc) {
+        for (i = 0; i < g_ncache; i++) if (g_cache[i]->ctx == rc) cache_drop(g_cache[i]);
+        shr_forget(rc);
+    }
+    return rc;
+}
+/* after wglShareLists(a, b), b's texture names are a's: what we made in b is gone */
+static BOOL (WINAPI *o_wglShareLists)(HGLRC, HGLRC);
+static BOOL WINAPI h_wglShareLists(HGLRC a, HGLRC b)
+{
+    int i;
+    BOOL r = o_wglShareLists(a, b);
+    dlog("wglShareLists %p %p -> %d", (void *)a, (void *)b, r);
+    if (r) {
+        for (i = 0; i < g_ncache; i++) if (g_cache[i]->ctx == b) cache_drop(g_cache[i]);
+        shr_forget(b);
+        if (g_nshr < 64) { g_shr_ctx[g_nshr] = b; g_shr_rep[g_nshr] = ctx_rep(a); g_nshr++; }
+    }
+    return r;
 }
 
 void render_init(void)
 {
     o_wglDeleteContext = (BOOL (WINAPI *)(HGLRC))iat_hook("OPENGL32.dll", "wglDeleteContext", (void *)h_wglDeleteContext);
+    o_wglCreateContext = (HGLRC (WINAPI *)(HDC))iat_hook("OPENGL32.dll", "wglCreateContext", (void *)h_wglCreateContext);
+    o_wglShareLists = (BOOL (WINAPI *)(HGLRC, HGLRC))iat_hook("OPENGL32.dll", "wglShareLists", (void *)h_wglShareLists);
     patch_jmp(A_WRAP, (void *)h_wrap);
     patch_jmp(0x47bf04, (void *)line_stub);
 }
